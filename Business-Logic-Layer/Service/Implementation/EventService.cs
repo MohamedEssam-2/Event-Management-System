@@ -26,6 +26,11 @@ namespace Business_Logic_Layer.Service.Implementation
     {
         public async Task<ServiceResponse<int>> CreateEvent(CreateEventDTO eventDTO)
         {
+            var userId = _currentUser.UserId;
+            if (userId == null)
+            {
+                throw new UnauthorizedException("User is not authenticated.");
+            }
             var user = await _userManager.FindByIdAsync(eventDTO.OrganizerId);
             if (user == null)
             {
@@ -76,6 +81,12 @@ namespace Business_Logic_Layer.Service.Implementation
             }
             if (entity.IsDeleted)
                 throw new EventDeletedException(id);
+
+            if (entity.OrganizerId != _currentUser.UserId)
+            {
+                throw new UnauthorizedAccessException("You are not authorized to manage this event.");
+            }
+
             if (!string.IsNullOrWhiteSpace(entity.PublicId))
             {
                 await _uplaodService.DeleteImageAsync(entity.PublicId);
@@ -138,7 +149,7 @@ namespace Business_Logic_Layer.Service.Implementation
             {
                 Success = true,
                 Data = EventDTO,
-                Message = "Category Found Successfully"
+                Message = "Event Found Successfully"
             };
         }
 
@@ -156,7 +167,11 @@ namespace Business_Logic_Layer.Service.Implementation
             {
                 throw new EventDeletedException(id);
             }
-    
+            if (entity.OrganizerId != _currentUser.UserId)
+            {
+                throw new UnauthorizedAccessException("You are not authorized to manage this event.");
+            }
+
             if (eventDTO.Name != null)
                 entity.Name = eventDTO.Name;
 
@@ -181,12 +196,12 @@ namespace Business_Logic_Layer.Service.Implementation
             {
                 if (entity.Status == EventStatus.Completed)
                 {
-                    throw new Exception("Completed event cannot change its status.");
+                    throw new BadRequestException("Completed event cannot change its status.");
                 }
 
                 if (entity.Status == EventStatus.Canceled)
                 {
-                    throw new Exception("Canceled event cannot change its status.");
+                    throw new BadRequestException("Canceled event cannot change its status.");
                 }
                 entity.Status = eventDTO.Status.Value;
             }
@@ -231,16 +246,29 @@ namespace Business_Logic_Layer.Service.Implementation
             return _mapper.Map<ReadAllEventDTO>(entity);
         }
 
-        public async Task<List<ReadAllEventDTO>> GetAllEventsInCategory(int categoryid)
+        public async Task<ServiceResponse<PagedResultDTO<ReadAllEventDTO>>> GetAllEventsInCategory(int categoryid , int PageIndex, int PageSize, string sortBy)
         {
-            var spec = new EventsByCategorySpecification(categoryid);
+            var spec = new EventsByCategorySpecification(categoryid, PageIndex,PageSize ,sortBy);
             var entity = await _unitOfWork.GetRepository<Event, int>().GetAll(spec);
             if (!entity.Any())
             {
-                throw new Exception("No Events Found");
+                throw new NotFoundException("No Events Found");
             }
             var EventDTO = _mapper.Map<List<ReadAllEventDTO>>(entity);
-            return EventDTO;
+            var totalCount = await _unitOfWork.GetRepository<Event, int>().CountAsync(spec);
+            var result = new PagedResultDTO<ReadAllEventDTO>
+            {
+                TotalCount = totalCount,
+                PageIndex = PageIndex,
+                PageSize = PageSize,
+                Data = EventDTO
+            };
+            return new ServiceResponse<PagedResultDTO<ReadAllEventDTO>>
+            {
+                Success = true,
+                Data = result,
+                Message = "Events Found Successfully"
+            };
         }
 
         public async Task<ServiceResponse<List<ReadAllEventDTO>>> GetMyEvents()
@@ -272,11 +300,11 @@ namespace Business_Logic_Layer.Service.Implementation
             }
             if(entity.Status == EventStatus.Canceled)
             {
-                throw new Exception("Event is already canceled.");
+                throw new BadRequestException("Event is already canceled.");
             }
             if (entity.Status == EventStatus.Completed)
             {
-                throw new Exception("Completed event cannot be canceled.");
+                throw new BadRequestException("Completed event cannot be canceled.");
             }
             if(entity.OrganizerId != _currentUser.UserId)
             {

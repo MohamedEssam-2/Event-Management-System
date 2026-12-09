@@ -72,9 +72,9 @@ namespace Presentation_Logic_Layer.Controllers
         [CacheRedis]
         [HttpGet("ByCategory/{categoryId:int}")]
         [AllowAnonymous]
-        public async Task<ActionResult<List<ReadAllEventDTO>>> GetAllByCategory(int categoryId)
+        public async Task<ActionResult<PagedResultDTO<ReadAllEventDTO>>> GetAllByCategory(int categoryId,[FromQuery] int PageIndex = 1,[FromQuery] int PageSize = 5,[FromQuery] string? sortBy = null)
         {
-            var events = await _service.GetAllEventsInCategory(categoryId);
+            var events = await _service.GetAllEventsInCategory(categoryId, PageIndex ,PageSize,sortBy);
             return Ok(events);
         }
 

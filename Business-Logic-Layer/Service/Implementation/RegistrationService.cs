@@ -128,6 +128,17 @@ namespace Business_Logic_Layer.Service.Implementation
             {
                 throw new RegistrationNotFoundException(id);
             }
+            if (registration.UserId != _currentUser.UserId)
+            {
+                var eventEntity = registration.Event;
+
+                if (_currentUser.Role != "Admin" ||
+                    eventEntity.OrganizerId == registration.UserId)
+                {
+                    throw new UnauthorizedException(
+                        "You are not authorized to view this registration.");
+                }
+            }
             var registrationDTO = _mapper.Map<ReadAllRegistrationDTO>(registration);
             return new ServiceResponse<ReadAllRegistrationDTO>
             {

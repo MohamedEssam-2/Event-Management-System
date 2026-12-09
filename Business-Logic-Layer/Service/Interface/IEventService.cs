@@ -17,7 +17,7 @@ namespace Business_Logic_Layer.Service.Interface
         public Task<ServiceResponse<int>> CreateEvent(CreateEventDTO eventDTO);
         public Task<bool> DeleteEvent(int id);
         public Task<ReadAllEventDTO> UpdateEvent(int id, UpdateEventDTO eventDTO);
-        public Task<List<ReadAllEventDTO>> GetAllEventsInCategory(int categoryid);
+        public Task<ServiceResponse<PagedResultDTO<ReadAllEventDTO>>> GetAllEventsInCategory(int categoryid ,int PageIndex, int PageSize, string sortBy);
         public Task<ServiceResponse<List<ReadAllEventDTO>>> GetMyEvents();
         public Task<ServiceResponse<ReadAllEventDTO>> CancelEvent(int eventId);
         public Task<ServiceResponse<PagedResultDTO<ReadAllEventDTO>>> GetUpcomingEvents(int PageIndex,int PageSize);

@@ -127,5 +127,39 @@ namespace Business_Logic_Layer.Service.Implementation
             };
         }
 
+        public async Task<ServiceResponse<bool>> RemoveAllWishlist()
+        {
+            var userId = _currentUser.UserId;
+
+            if (string.IsNullOrEmpty(userId))
+                throw new UnauthorizedException("User is not authenticated.");
+
+            var wishlistSpec = new UserWishlistSpecification(userId);
+
+            var wishlist = await _unitOfWork
+                .GetRepository<Wishlist, int>()
+                .GetAll(wishlistSpec);
+
+            if (!wishlist.Any())
+                throw new NotFoundException("Wishlist is already empty.");
+
+            foreach (var item in wishlist)
+            {
+                item.DeletedBy = _currentUser.FullName;
+                item.DeletedDate = DateTime.UtcNow;
+
+                _unitOfWork.GetRepository<Wishlist, int>().Delete(item);
+            }
+
+            await _unitOfWork.SaveChangesAsync();
+
+            return new ServiceResponse<bool>
+            {
+                Success = true,
+                Message = "Wishlist cleared successfully.",
+                Data = true
+            };
+        }
+
     }
 }

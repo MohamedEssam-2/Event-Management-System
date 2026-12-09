@@ -82,6 +82,10 @@ namespace Business_Logic_Layer.Service.Implementation
             {
                 throw new NotFoundException($"Review With This Id = {id} is not Found");
             }
+            if (review.UserId != _currentUser.UserId)
+            {
+                throw new UnauthorizedException("You are not authorized to view this review.");
+            }
             var reviewDTO = _mapper.Map<GetReviewDTO>(review);
             return new ServiceResponse<GetReviewDTO>
             {

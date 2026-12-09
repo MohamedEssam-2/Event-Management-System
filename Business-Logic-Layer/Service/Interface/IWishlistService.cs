@@ -12,7 +12,7 @@ namespace Business_Logic_Layer.Service.Interface
         public Task<ServiceResponse<int>> CreateWishlist(int eventId);
         public Task<ServiceResponse<List<ReadWishlistDTO>>> GetWishlist();
         public Task<ServiceResponse<bool>> DeleteWishlist(int id);
-        //public Task<ServiceResponse<List<WishlistByEventDTO>>> GetWishlistByEventId(int EventId);
+        public Task<ServiceResponse<bool>> RemoveAllWishlist();
 
     }
 }

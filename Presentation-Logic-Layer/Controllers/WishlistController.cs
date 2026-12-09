@@ -60,5 +60,20 @@ namespace Presentation_Logic_Layer.Controllers
             var result = await _wishlistService.DeleteWishlist(id);
             return Ok(result);
         }
+
+        /// <summary>
+        /// Removes all events from the currently authenticated attendee's wishlist.
+        /// </summary>
+        /// <returns></returns>
+        /// /// <remarks>
+        /// Requires Attendee role authorization.
+        /// </remarks>
+        [HttpDelete("RemoveAll")]
+        [Authorize(Roles = "Attendee")]
+        public async Task<ActionResult<bool>> RemoveAllWishlist()
+        {
+            var result = await _wishlistService.RemoveAllWishlist();
+            return Ok(result);
+        }
     }
 }

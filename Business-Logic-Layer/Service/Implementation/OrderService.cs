@@ -220,6 +220,10 @@ namespace Business_Logic_Layer.Service.Implementation
             {
                 throw new EventNotFoundException(EventId);
             }
+            if (eventResult.OrganizerId != userId &&_currentUser.Role != "Admin")
+            {
+                throw new UnauthorizedException("You are not authorized to view orders for this event.");
+            }
             if (eventResult.Status == EventStatus.Canceled)
             {
                 throw new BadRequestException("Event is canceled.");

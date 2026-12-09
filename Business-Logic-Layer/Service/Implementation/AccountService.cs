@@ -78,7 +78,7 @@ namespace Business_Logic_Layer.Service.Implementation
                 issuer: jwt.Issuer,
                 audience: jwt.Audience,
                 claims: claims,
-                expires: DateTime.Now.AddHours(jwt.DurationInHourse),
+                expires: DateTime.UtcNow.AddHours(jwt.DurationInHourse),
                 signingCredentials: creds
             );
             return new JwtSecurityTokenHandler().WriteToken(token);
