@@ -183,21 +183,21 @@ sequenceDiagram
     participant API as Event API
     participant G as Google OAuth
 
-    rect rgb(240,248,255)
-    note over U,API: Standard Email & Password
-    U->>API: Register
-    API-->>U: Queue Confirmation Email
-    U->>API: Confirm Email & Login
-    API-->>U: JWT Access Token + Refresh Token
+    rect rgb(22, 27, 34)
+        note over U,API: Standard Email & Password
+        U->>API: Register
+        API-->>U: Queue Confirmation Email
+        U->>API: Confirm Email & Login
+        API-->>U: JWT Access Token + Refresh Token
     end
 
-    rect rgb(245,255,245)
-    note over U,G: Google Sign-In
-    U->>G: Authenticate
-    G-->>U: Google ID Token
-    U->>API: POST /api/Account/google
-    API->>G: Validate Token
-    API-->>U: JWT Access Token + Refresh Token
+    rect rgb(22, 27, 34)
+        note over U,G: Google Sign-In
+        U->>G: Authenticate
+        G-->>U: Google ID Token
+        U->>API: POST /api/Account/google
+        API->>G: Validate Token
+        API-->>U: JWT Access Token + Refresh Token
     end
 
     U->>API: RefreshToken
