@@ -1,748 +1,317 @@
+<div align="center">
+
 # 🎟️ Event Management System API
 
-A production-oriented **Event Management REST API** built with **ASP.NET Core 8**.
+**A production-oriented REST API for the full lifecycle of an event platform**  
+*Discover → Register / Pay → Attend → Review*
 
-The system models the complete lifecycle of an event platform: users discover events, organizers publish and manage events, attendees register for free events or purchase tickets for paid events, payments are processed through Stripe, and users can review and save events to a wishlist.
+<br/>
 
----
+![.NET](https://img.shields.io/badge/.NET_8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
+![EF Core](https://img.shields.io/badge/EF_Core_8-512BD4?style=for-the-badge&logo=nuget&logoColor=white)
+![SQL Server](https://img.shields.io/badge/SQL_Server-CC2927?style=for-the-badge&logo=microsoftsqlserver&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![JWT](https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white)
 
-## 📌 Business Overview
+![Stripe](https://img.shields.io/badge/Stripe-635BFF?style=for-the-badge&logo=stripe&logoColor=white)
+![Cloudinary](https://img.shields.io/badge/Cloudinary-3448C5?style=for-the-badge&logo=cloudinary&logoColor=white)
+![Google](https://img.shields.io/badge/Google_Sign--In-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![Hangfire](https://img.shields.io/badge/Hangfire-F58B3E?style=for-the-badge)
+![Serilog](https://img.shields.io/badge/Serilog-3A3A3A?style=for-the-badge)
+![QuestPDF](https://img.shields.io/badge/QuestPDF-E11D48?style=for-the-badge)
 
-The platform connects three main types of users:
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
+![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
 
-- **Attendee** — discovers events, registers for free events, purchases paid events, manages orders/registrations, reviews events, and maintains a wishlist.
-- **Organizer** — creates and manages their own events and monitors registrations for those events.
-- **Admin** — manages users, roles, categories, events, registrations, and platform-level data.
-
-The core business idea is:
-
-> **An event can be free or paid. Free events use direct registration, while paid events use an Order → Stripe Payment → Registration workflow.**
-
-This separation is important because a paid event should not be considered successfully booked until payment has actually been confirmed.
-
----
-
-# 🎯 Main Business Flow
-
-```mermaid
-flowchart TD
-    A[User] --> B{Authentication}
-    B -->|Attendee| C[Browse Events]
-    B -->|Organizer| D[Manage Own Events]
-    B -->|Admin| E[Manage Platform]
-
-    C --> F{Event Type}
-    F -->|Free Event| G[Create Registration]
-    G --> H[Send Confirmation Email]
-
-    F -->|Paid Event| I[Create Order]
-    I --> J[Stripe Checkout]
-    J --> K{Payment Successful?}
-    K -->|Yes| L[Stripe Webhook]
-    L --> M[Mark Payment Paid]
-    M --> N[Mark Order Paid]
-    N --> O[Create Registration]
-    O --> P[Send Payment Confirmation Email]
-    K -->|No| Q[Payment Remains Pending]
-
-    C --> R[Wishlist]
-    C --> S[Reviews]
-```
+</div>
 
 ---
 
-# 👥 User Roles
+## 🧭 Overview (Table of Contents)
 
-## 1. Attendee
-
-An attendee is the customer/user who wants to attend events.
-
-### Capabilities
-
-- Register an account
-- Confirm email
-- Login
-- Refresh access token
-- Reset password
-- Browse events
-- Search events
-- Filter events by category
-- Sort and paginate events
-- View upcoming events
-- Register for free events
-- Create orders for paid events
-- Pay through Stripe
-- View personal orders
-- Cancel pending orders
-- View personal registrations
-- Cancel/delete own registration
-- Add events to wishlist
-- Remove events from wishlist
-- Create reviews
-- Update own reviews
-- Delete own reviews
-- View reviews for an event
+| Section | Description |
+| :--- | :--- |
+| [💡 About the Project](#-about-the-project) | Core concept, free vs. paid event mechanics, architectural patterns, and platform goals |
+| [📁 Project Structure](#-project-structure) | Solution layout across Presentation, Business, and Data layers |
+| [🎯 Main Business Flow](#-main-business-flow) | End-to-end visual workflow from login to post-event actions |
+| [✨ Features & User Roles](#-features--user-roles) | Complete list of platform features and permissions (`Admin`, `Organizer`, `Attendee`) |
+| [💳 Free vs. Paid Booking Flow](#-free-vs-paid-booking-flow) | Payment sequence diagram and Stripe webhook integration |
+| [🔑 Authentication & Authorization](#-authentication--authorization) | JWT, Refresh Tokens, and Google OAuth authentication flow |
+| [📋 Core Business Rules](#-core-business-rules) | Validation rules and protected event status lifecycle |
+| [⚙️ Technical Highlights](#-technical-highlights) | Redis caching, Hangfire jobs, QuestPDF tickets, and Serilog |
+| [🚀 Getting Started](#-getting-started) | Local setup and Docker Compose instructions |
+| [🛣️ Possible Next Steps](#-possible-next-steps) | Potential areas for further development |
 
 ---
 
-## 2. Organizer
+## 💡 About the Project
 
-An organizer is responsible for creating and managing events.
+**Event Management System** is a production-ready, 3-tier RESTful backend API built with **ASP.NET Core 8** that bridges the gap between **Event Organizers** and **Attendees**, while giving **Admins** full governance over the platform.
 
-### Capabilities
+Designed to mirror real-world ticketing platforms, the system handles the entire event journey—from event creation, media hosting, and smart discovery to secure checkout, automated PDF ticket generation, background email reminders, and post-event reviews.
 
-- Create events
-- Upload event images
-- Update own events
-- Cancel own events
-- Delete events
-- View own events
-- View registrations for their events
-- View event-related data
-
-Organizers cannot manage another organizer's events.
+- **Dual Ticketing Model (Free vs. Paid):** Every event operates as either **Free** or **Paid**. Free events allow instant direct registration with real-time capacity checks, whereas paid events enforce a strict transactional pipeline: **Order Creation → Stripe Checkout → Webhook Verification → Ticket Registration**.
+- **Reliability & Payment Integrity:** A paid ticket is never issued based on client-side redirects. Instead, **Stripe Webhooks** act as the single source of truth, verifying cryptographic signatures and guaranteeing idempotent processing so duplicate events never create duplicate registrations.
+- **Clean & Maintainable Engineering:** Built using **N-Tier Architecture**, **Repository & Unit of Work**, and the **Specification Pattern** to keep database queries composable and business logic cleanly decoupled. Combined with **Redis caching**, **Hangfire** background workers, and **Docker Compose**, the API is built for performance, resilience, and easy deployment.
 
 ---
 
-## 3. Admin
-
-The admin represents the platform owner/administrator.
-
-### Capabilities
-
-- Manage users
-- Delete users
-- Create/update/delete categories
-- Manage roles
-- Assign roles to users
-- Remove roles
-- View all registrations
-- View all orders
-- View event orders
-- Manage platform-level data
-
----
-
-# 📖 User Stories
-
-## 👤 Attendee User Stories
-
-### Authentication
-
-- As an attendee, I want to register with my name, email, age, and password so that I can use the platform.
-- As an attendee, I want to receive an email confirmation so that my account can be verified.
-- As an attendee, I want to login and receive an access token and refresh token so that I can securely access protected endpoints.
-- As an attendee, I want to refresh my access token without logging in again.
-- As an attendee, I want to reset my forgotten password through email.
-
-### Event Discovery
-
-- As an attendee, I want to browse all available events so that I can find something interesting.
-- As an attendee, I want to search events by name so that I can quickly find a specific event.
-- As an attendee, I want to browse events by category so that I can discover events related to my interests.
-- As an attendee, I want to sort and paginate events so that large numbers of events remain easy to browse.
-- As an attendee, I want to see upcoming events so that I can plan what I want to attend.
-
-### Free Event Registration
-
-- As an attendee, I want to register for a free event directly without making a payment.
-- As an attendee, I want to receive a confirmation email after successful registration.
-- As an attendee, I want to see all of my registrations.
-- As an attendee, I want to cancel/delete my own registration.
-
-### Paid Event Purchase
-
-- As an attendee, I want to create an order for a paid event.
-- As an attendee, I want to be redirected to Stripe Checkout so that I can pay securely.
-- As an attendee, I want my order to become paid only after Stripe confirms the payment.
-- As an attendee, I want my registration to be created automatically after successful payment.
-- As an attendee, I want to receive an email confirming my successful payment and registration.
-- As an attendee, I want to see my previous orders.
-- As an attendee, I want to cancel a pending order before payment.
-
-### Wishlist
-
-- As an attendee, I want to save an event to my wishlist so that I can come back to it later.
-- As an attendee, I want to view my wishlist.
-- As an attendee, I want to remove an event from my wishlist.
-
-### Reviews
-
-- As an attendee, I want to rate an event and leave a comment.
-- As an attendee, I want to edit my own review.
-- As an attendee, I want to delete my own review.
-- As a user, I want to read reviews for an event before deciding whether to attend it.
-
----
-
-# 🧑‍💼 Organizer User Stories
-
-- As an organizer, I want to create an event with a name, date, location, category, description, price, capacity, and image.
-- As an organizer, I want to upload an event image so that the event has a visual representation.
-- As an organizer, I want to update my event information.
-- As an organizer, I want to cancel an event when it can no longer take place.
-- As an organizer, I want to view all events that I created.
-- As an organizer, I want to see the attendees registered for one of my events.
-- As an organizer, I want the system to prevent me from modifying events that are already completed or canceled.
-
----
-
-# 🛡️ Admin User Stories
-
-- As an admin, I want to view all users so that I can manage the platform.
-- As an admin, I want to delete users when necessary.
-- As an admin, I want to create and manage event categories.
-- As an admin, I want to create roles.
-- As an admin, I want to assign roles to users.
-- As an admin, I want to remove roles from users.
-- As an admin, I want to view all registrations.
-- As an admin, I want to view all orders.
-- As an admin, I want to inspect orders associated with a specific event.
-
----
-
-# 💰 Free vs Paid Events
-
-The system intentionally handles free and paid events differently.
-
-## Free Event
-
-```text
-Attendee
-   ↓
-Register
-   ↓
-Validate Event
-   ↓
-Validate Capacity
-   ↓
-Create Registration
-   ↓
-Send Confirmation Email
-```
-
-A free event does **not** require an Order or Payment.
-
-## Paid Event
-
-```text
-Attendee
-   ↓
-Create Order
-   ↓
-Pending Order
-   ↓
-Create Stripe Checkout Session
-   ↓
-Stripe Payment
-   ↓
-Stripe Webhook
-   ↓
-Payment = Paid
-   ↓
-Order = Paid
-   ↓
-Create Registration
-   ↓
-Send Confirmation Email
-```
-
-The Stripe webhook is the final source of truth for successful payment rather than trusting the frontend redirect.
-
----
-
-# 📋 Core Business Rules
-
-The API contains business validations to protect the event lifecycle.
-
-### Event rules
-
-- A deleted event cannot be booked.
-- A canceled event cannot be booked.
-- A completed event cannot be booked.
-- An event that has already occurred cannot be registered for.
-- A completed event cannot be canceled.
-- A canceled event cannot be canceled again.
-- A completed event cannot have its status changed.
-- A canceled event cannot have its status changed.
-- An event can have a maximum attendee limit.
-- Registration is rejected when the event reaches its maximum capacity.
-
-### Registration rules
-
-- A user cannot register for the same event more than once.
-- Free events can be registered for directly.
-- Paid events cannot use the direct free-registration endpoint.
-- Users can only delete their own registrations.
-- Organizers/Admins can inspect registrations according to their authorization level.
-
-### Order rules
-
-- Orders can only be created for paid events.
-- Canceled events cannot receive orders.
-- Completed events cannot receive orders.
-- Past events cannot receive orders.
-- A user cannot create another order when they already have a pending order for the same event.
-- A user cannot create an order if they are already registered.
-- Orders cannot be deleted after payment.
-- Paid orders cannot be canceled.
-- Only the owner of an order can manage it.
-
-### Payment rules
-
-- Only pending orders can be paid.
-- Only the order owner can initiate payment.
-- An order cannot have more than one payment.
-- Stripe webhook confirmation changes the payment to `Paid`.
-- Stripe webhook confirmation changes the order to `Paid`.
-- Successful payment automatically creates the registration.
-- Payment confirmation is idempotent: an already-paid payment is not processed again.
-
----
-
-# 🔄 Event Lifecycle
-
-```text
-Scheduled
-   │
-   ├──────────────→ Canceled
-   │
-   └──────────────→ Completed
-```
-
-The API protects invalid transitions such as:
-
-```text
-Completed → Scheduled    ❌
-Completed → Canceled     ❌
-Canceled  → Scheduled    ❌
-Canceled  → Completed    ❌
-```
-
----
-
-# 📦 Main Domain Entities
-
-```text
-ApplicationUser
-    │
-    ├── Events
-    ├── Registrations
-    ├── Orders
-    ├── Reviews
-    ├── Wishlists
-    └── RefreshTokens
-
-Event
-    │
-    ├── Category
-    ├── Organizer
-    ├── Registrations
-    ├── Orders
-    ├── Reviews
-    └── Wishlists
-
-Order
-    │
-    ├── User
-    ├── Event
-    └── Payment
-
-Registration
-    ├── User
-    └── Event
-
-Review
-    ├── User
-    └── Event
-
-Wishlist
-    ├── User
-    └── Event
-```
-
----
-
-# 🏗️ Architecture
-
-The project is organized into three main layers:
-
-```text
-Presentation Layer
-        ↓
-Business Logic Layer
-        ↓
-Data Access Layer
-        ↓
-SQL Server
-```
-
-## Presentation Logic Layer
-
-Responsible for:
-
-- Controllers
-- HTTP endpoints
-- Authentication/authorization pipeline
-- Swagger
-- Middleware
-
-## Business Logic Layer
-
-Responsible for:
-
-- Business rules
-- Services
-- DTOs
-- Mapping
-- Exceptions
-- Email notifications
-- Payment logic
-- Image upload logic
-
-## Data Access Layer
-
-Responsible for:
-
-- EF Core
-- SQL Server
-- Entities
-- Repository pattern
-- Unit of Work
-- Specifications
-- Database configurations
-- Migrations
-
----
-
-# 🧩 Design Patterns & Practices
-
-The project uses several backend patterns/practices:
-
-- **Dependency Injection**
-- **Repository Pattern**
-- **Unit of Work**
-- **Specification Pattern**
-- **DTO Pattern**
-- **Service Layer**
-- **AutoMapper**
-- **ASP.NET Core Identity**
-- **JWT Authentication**
-- **Refresh Tokens**
-- **Role-Based Authorization**
-- **Global Middleware / Exception Handling**
-- **Pagination**
-- **Searching & Sorting**
-- **Entity Framework Core**
-- **Soft Delete concepts**
-- **External service integration**
-
----
-
-# 🔐 Authentication & Authorization
-
-Authentication is based on:
-
-- ASP.NET Core Identity
-- JWT Access Tokens
-- Refresh Tokens
-- Email Confirmation
-- Role-Based Authorization
-
-### Roles
-
-```text
-Admin
-Organizer
-Attendee
-```
-
-Protected endpoints use role-based authorization to ensure that users can only perform operations allowed for their role.
-
----
-
-# 💳 Stripe Integration
-
-The payment system uses **Stripe Checkout**.
-
-### Payment lifecycle
-
-```text
-Pending Order
-     ↓
-Checkout Session
-     ↓
-Stripe
-     ↓
-Webhook
-     ↓
-Payment.Paid
-     ↓
-Order.Paid
-     ↓
-Registration Created
-```
-
-The Stripe webhook is responsible for confirming the transaction and completing the business operation.
-
----
-
-# 📧 Email Notifications
-
-The application sends emails for important user actions, including:
-
-- Email confirmation
-- Password reset
-- Free event registration confirmation
-- Successful paid-event payment
-- Registration confirmation after payment
-
----
-
-# 🖼️ Image Upload
-
-Event images are uploaded through **Cloudinary**.
-
-When an event image is replaced, the previous Cloudinary asset can also be removed so that unused images do not remain indefinitely.
-
----
-
-# 🔎 Event Discovery
-
-Events support:
-
-- Search
-- Category filtering
-- Sorting
-- Pagination
-- Upcoming events
-- Event details
-- Organizer's own events
-
-This allows the API to scale better than returning every event in a single response.
-
----
-
-# 📡 Main API Modules
-
-| Module | Responsibility |
-|---|---|
-| `Account` | Registration, login, confirmation, password reset, tokens |
-| `Role` | Role creation and assignment |
-| `Event` | Event discovery and management |
-| `Category` | Event categories |
-| `Registration` | Free-event registration |
-| `Order` | Paid-event order lifecycle |
-| `Payment` | Stripe checkout and webhook |
-| `Review` | Event reviews |
-| `Wishlist` | Saved events |
-| `Notification` | Email notifications |
-
----
-
-# 🛠️ Technology Stack
-
-### Backend
-
-- C#
-- ASP.NET Core 8 Web API
-- Entity Framework Core 8
-- ASP.NET Core Identity
-- SQL Server
-
-### Authentication
-
-- JWT Bearer Authentication
-- Refresh Tokens
-- Role-Based Authorization
-
-### Integrations
-
-- Stripe
-- Cloudinary
-- SMTP/Email Service
-
-### Development
-
-- Swagger / OpenAPI
-- AutoMapper
-- Repository Pattern
-- Unit of Work
-- Specification Pattern
-
----
-
-# 🚀 Getting Started
-
-## 1. Clone the repository
-
-```bash
-git clone <https://github.com/MohamedEssam-2/Event-Management-System>
-cd Event-Management-System
-```
-
-## 2. Configure the application
-
-Configure the required settings in the application configuration/user secrets.
-
-Typical configuration sections include:
-
-```json
-{
-  "ConnectionStrings": {
-    "DefaultConnection": "YOUR_SQL_SERVER_CONNECTION_STRING"
-  },
-  "JwtOptions": {
-    "Key": "YOUR_SECRET_KEY",
-    "Issuer": "YOUR_ISSUER",
-    "Audience": "YOUR_AUDIENCE"
-  },
-  "Stripe": {
-    "SecretKey": "YOUR_STRIPE_SECRET_KEY",
-    "WebhookSecret": "YOUR_STRIPE_WEBHOOK_SECRET",
-    "SuccessUrl": "YOUR_SUCCESS_URL",
-    "CancelUrl": "YOUR_CANCEL_URL"
-  },
-  "ServerSettings": {
-    "BaseUrl": "YOUR_API_BASE_URL"
-  }
-}
-```
-
-Do **not** commit real secrets, API keys, Stripe keys, passwords, or production connection strings to GitHub.
-
-## 3. Apply database migrations
-
-```bash
-dotnet ef database update
-```
-
-## 4. Run the API
-
-```bash
-dotnet run
-```
-
-Swagger is enabled for API exploration and testing.
-
----
-
-# 🧪 Recommended Demo Scenario
-
-A good way to demonstrate the complete business workflow is:
-
-### Scenario 1 — Free Event
-
-1. Register an attendee.
-2. Confirm the email.
-3. Login.
-4. Browse events.
-5. Select a free event.
-6. Register.
-7. Check `MyRegistrations`.
-8. Verify the confirmation email.
-
-### Scenario 2 — Paid Event
-
-1. Login as an attendee.
-2. Browse a paid event.
-3. Create an order.
-4. Create a Stripe checkout session.
-5. Complete payment in Stripe.
-6. Stripe calls the webhook.
-7. Verify:
-   - Payment = `Paid`
-   - Order = `Paid`
-   - Registration created
-8. Verify payment confirmation email.
-
-### Scenario 3 — Organizer
-
-1. Login as an organizer.
-2. Create an event.
-3. Upload an image.
-4. Update event details.
-5. View `MyEvents`.
-6. View registrations for the event.
-7. Cancel the event when required.
-
-### Scenario 4 — Admin
-
-1. Login as admin.
-2. View users.
-3. Manage categories.
-4. Manage roles.
-5. Inspect registrations and orders.
-
----
-
-# 📊 Project Structure
+## 📁 Project Structure
 
 ```text
 Event-Management-System/
 │
-├── Business-Logic-Layer/
-│   ├── DTO/
-│   ├── Exceptions/
-│   ├── Mapping/
-│   └── Service/
+├── Business-Logic-Layer/        # Core domain logic & contracts
+│   ├── DTO/                     # Request & response data transfer objects
+│   ├── Exceptions/              # Custom domain exceptions mapped by middleware
+│   ├── Mapping/                 # AutoMapper configuration profiles
+│   └── Service/                 # Business services (Event, Order, Payment, PDF, Reminder, etc.)
 │
-├── Data-Access-Layer/
-│   ├── Database/
-│   │   ├── Configurations/
-│   │   ├── DbContext/
-│   │   └── Migrations/
-│   ├── Models/
-│   ├── Repository/
-│   ├── Specifications/
-│   └── Enum/
+├── Data-Access-Layer/           # Persistence & data patterns
+│   ├── Database/                # EF Core DbContext, Fluent API configs, Migrations & Seed
+│   ├── Models/                  # Domain entities & Enums
+│   ├── Repository/              # Generic Repository, Unit of Work & Redis Cache Repository
+│   └── Specifications/          # Specification pattern for clean, reusable queries
 │
-└── Presentation-Logic-Layer/
-    ├── Controllers/
-    ├── Middleware/
-    └── Program.cs
+├── Presentation-Logic-Layer/    # API entry point & cross-cutting concerns
+│   ├── Attributes/              # [CacheRedis] action filter
+│   ├── Background/              # Hangfire recurring & background jobs
+│   ├── Controllers/             # RESTful API endpoints
+│   ├── Middleware/              # Global exception handling middleware
+│   └── Program.cs               # DI container, middleware pipeline & startup seeding
+│
+└── docker-compose.yml           # Multi-container setup (API, SQL Server, Stripe CLI, Seq)
 ```
 
 ---
 
-# 🎯 What This Project Demonstrates
+## 🎯 Main Business Flow
 
-This project is designed to demonstrate more than basic CRUD.
+```mermaid
+flowchart LR
+    U([User]) --> AUTH["🔐 Auth<br/>(Email / Google)"]
+    AUTH --> ROLE{User Role}
 
-It focuses on **real backend business logic**, including:
+    ROLE -->|Admin| ADM["🛠️ Platform Control<br/>Users, Roles, Categories & All Orders"]
+    ROLE -->|Organizer| ORG["📅 Event Management<br/>Create/Edit Events & Cloudinary Media"]
+    ROLE -->|Attendee| DIS["🔍 Event Discovery<br/>Search, Filter, Wishlist & Reviews"]
 
-- Multi-role authorization
-- Authentication lifecycle
-- Event lifecycle management
-- Capacity management
-- Free vs paid business flows
-- Order lifecycle
-- Payment processing
-- Stripe webhook handling
-- Automatic registration after payment
-- Email notifications
-- Reviews and wishlists
-- Search, sorting and pagination
-- Repository + Unit of Work
-- Specification-based querying
-- External service integration
-- Validation and business-rule enforcement
-- Separation between API, business logic, and data access
+    DIS --> TYPE{Event Type}
+    TYPE -->|Free| REG["✅ Direct Registration"]
+    TYPE -->|Paid| ORD["🛒 Create Order"] --> PAY["💳 Stripe Checkout"] --> WH["🔔 Webhook Confirmed"]
 
----
+    REG --> DONE["🎟️ Active Ticket"]
+    WH --> DONE
 
-# 📌 Project Status
-
-The core event-management, authentication, registration, review, wishlist, order, payment, email notification, image upload, authorization, and persistence flows are implemented.
-
-The project is intended as a backend-focused portfolio project demonstrating how a real event platform can be modeled and implemented with ASP.NET Core.
+    DONE --> ACT1["📧 Confirmation Email"]
+    DONE --> ACT2["📄 PDF Ticket Export"]
+    DONE --> ACT3["⏰ 24h Reminder Job"]
+```
 
 ---
 
-## 👨‍💻 Author
+## ✨ Features & User Roles
 
-**Mohamed Essam**
+### ✨ Features
+- **Authentication:** register, email confirmation, login, refresh tokens, logout, password reset, and Sign in with Google
+- **Role-based authorization:** `Admin`, `Organizer`, `Attendee`
+- **Events:** create / update / cancel / delete, image upload (Cloudinary), capacity limits, protected status lifecycle (`Scheduled → Completed / Canceled`)
+- **Discovery:** search, category filter, sorting (name / price / date), pagination, upcoming events
+- **Free registration** with capacity and duplicate checks
+- **Paid ticketing:** Order → Stripe Checkout → webhook → automatic registration
+- **PDF tickets:** export any registration as a branded PDF
+- **Automatic reminders:** a recurring job emails attendees before their event
+- **Reviews and Wishlist**
+- **Email notifications** (confirmation, reset, registration, payment, reminder), all sent in the background
+- **Redis caching** on public read endpoints
+- **Structured logging** with Serilog + Seq
+- **Docker Compose** stack with automatic migrations and seeding
 
-Backend .NET Developer
+### 👥 Role-Based Access Control (RBAC)
 
-Built with **ASP.NET Core 8 • EF Core • SQL Server • Stripe • Cloudinary**
+| Role | Responsibilities & Permissions |
+| :--- | :--- |
+| **Attendee** | Browse and filter events, register for free events, purchase paid tickets via Stripe, cancel pending orders, download A4 PDF tickets, manage personal wishlist, and submit event reviews. |
+| **Organizer** | Create, update, and cancel **their own** events, upload/replace event banners via Cloudinary, and inspect attendee registration lists for their hosted events. |
+| **Admin** | Full platform governance: manage user accounts, assign/revoke roles, create and update event categories, and monitor all system-wide events, orders, and registrations. |
+
+*Note: All newly registered users (via Email or Google Sign-In) are automatically assigned the `Attendee` role by default, and strict ownership checks prevent organizers from modifying other organizers' events.*
+
+---
+
+## 💳 Free vs. Paid Booking Flow
+
+- **Free Event:** `Register Request` → `Validate Status, Capacity & Duplicates` → `Create Registration` → `Enqueue Confirmation Email`
+- **Paid Event:** `Create Order (Pending)` → `Create Stripe Checkout Session` → `User Completes Payment` → `Stripe Webhook Verified` → `Mark Order & Payment Paid` → `Create Registration & Enqueue Email`
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Attendee
+    participant API as Event API
+    participant DB as SQL Server
+    participant S as Stripe
+
+    A->>API: POST /api/Order
+    API->>DB: Create Order (Pending)
+    A->>API: POST /api/Payment/CreateCheckoutSession/{orderId}
+    API->>S: Create Checkout Session
+    API->>DB: Save Payment (Pending)
+    API-->>A: Checkout URL
+    A->>S: Complete Payment
+    S-->>API: Webhook (checkout.session.completed)
+    API->>API: Verify Stripe Signature
+    alt Already Processed
+        API-->>S: 200 OK (Idempotent Ignore)
+    else First Confirmation
+        API->>DB: Update Payment & Order = Paid
+        API->>DB: Create Registration
+        API-->>A: Queue Confirmation Email
+    end
+```
+
+---
+
+## 🔑 Authentication & Authorization
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant API as Event API
+    participant G as Google OAuth
+
+    rect rgb(240,248,255)
+    note over U,API: Standard Email & Password
+    U->>API: Register
+    API-->>U: Queue Confirmation Email
+    U->>API: Confirm Email & Login
+    API-->>U: JWT Access Token + Refresh Token
+    end
+
+    rect rgb(245,255,245)
+    note over U,G: Google Sign-In
+    U->>G: Authenticate
+    G-->>U: Google ID Token
+    U->>API: POST /api/Account/google
+    API->>G: Validate Token
+    API-->>U: JWT Access Token + Refresh Token
+    end
+
+    U->>API: RefreshToken
+    API-->>U: Rotate Tokens (Revoke Old)
+    U->>API: Logout
+    API-->>U: Revoke Refresh Token
+```
+
+- **JWT & Refresh Token Rotation:** Short-lived **JWT** access tokens (2 hours default) are paired with database-persisted **Refresh Tokens** (7 days). Refreshing revokes the old token and issues a new pair, while logging out immediately invalidates active refresh tokens.
+- **Google Sign-In Integration:** Validates Google ID tokens server-side (`Google.Apis.Auth`), seamlessly linking existing email accounts or provisioning new `Attendee` accounts with pre-confirmed emails.
+- **Account Security:** Enforces unique email constraints, minimum 8-character password policies, email verification workflows, and secure token-based password resets.
+
+---
+
+## 📋 Core Business Rules
+
+-## 📋 Core Business Rules
+
+- **Events & Ownership:** Past, canceled, deleted, or full (`MaxAttendees` reached) events cannot be booked. Completed or canceled events are terminal states (cannot revert to `Scheduled`), and completed events cannot be canceled. Organizers can only modify or manage their own events.
+- **Registrations & Access:** Strictly one registration per user per event. Direct registration endpoints reject paid events to enforce the payment pipeline, and users can only cancel their own registrations. Only the ticket owner or an `Admin` can export a registration PDF ticket.
+- **Orders & Payments:** Orders are allowed only for upcoming, active paid events. Users cannot open duplicate pending orders for the same event or place an order for an event they are already registered for. Only the order owner can initiate checkout or cancel a pending order; paid orders cannot be canceled or deleted, and Stripe webhook processing is idempotent.
+- **Reviews & Wishlist:** Users can maintain a wishlist of events without duplicate entries, and submit or manage reviews with ownership checks so users only edit or delete their own reviews.
+
+---
+## ⚙️ Technical Highlights
+
+- **⚡ Distributed Redis Caching:** Public `GET` endpoints (events list, upcoming events, category feeds) are decorated with a custom `[CacheRedis]` action filter that builds deterministic cache keys from the route and sorted query parameters (10-minute TTL). Any write operation (`POST`, `PUT`, `DELETE`) automatically invalidates matching cache prefixes (`/api/Event*`, `/api/Category*`).
+- **⏰ Background Jobs & Reminders (Hangfire):** All transactional emails (account confirmation, password reset, free registration, payment receipt, event reminders) are offloaded to **Hangfire** with SQL Server storage so API responses never block on SMTP latency. A recurring job (`send-event-reminders`) runs every 10 minutes to notify attendees 24 hours before event start times, using `ReminderSentAt` timestamps and concurrency locks to guarantee zero duplicate emails.
+- **📄 Branded PDF Tickets (QuestPDF):** `GET /api/Registration/{id}/export-pdf` dynamically generates a clean, downloadable A4 ticket containing event metadata, pricing, registration ID, and attendee details—protected so only the ticket owner or an Admin can download it.
+- **🧾 Structured Logging & Global Error Handling:** **Serilog** streams structured logs to the Console, daily rolling log files (`logs/app-<date>.log`), and **Seq** (`http://localhost:5342`). A centralized `ExceptionHandlingMiddleware` intercepts custom domain exceptions (`NotFoundException`, `BadRequestException`, `UnauthorizedException`, etc.) and maps them to consistent HTTP status codes and JSON payloads.
+
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+- [.NET 8 SDK](https://dotnet.microsoft.com/download)
+- SQL Server & Redis
+- Accounts/Keys for: **Stripe** (plus Stripe CLI for local webhook forwarding), **Cloudinary**, and **SMTP** (Google OAuth Client ID is optional).
+
+### Option 1: Run with Docker Compose (Recommended)
+
+1. Create a `.env` file in the root directory alongside `docker-compose.yml`:
+   ```env
+   ConnectionStrings__DefaultConnection=Server=db;Database=EventManagementSysDB;User Id=sa;Password=<YourStrongPassword>;TrustServerCertificate=True
+   ConnectionStrings__Redis=host.docker.internal:6379
+   JwtOptions__Key=<YourLongRandomSecretKey>
+   Stripe__SecretKey=sk_test_...
+   Stripe__WebhookSecret=whsec_...
+   CloudinarySettings__CloudName=...
+   CloudinarySettings__ApiKey=...
+   CloudinarySettings__ApiSecret=...
+   EmailSettings__SmtpUser=you@example.com
+   EmailSettings__SmtpPassword=<AppPassword>
+   SeedAdmin__Email=admin@example.com
+   SeedAdmin__Password=<AdminPassword>
+   ```
+
+2. Ensure a Redis instance is running locally on port `6379` (`docker run -d --name redis -p 6379:6379 redis:7`), then launch the stack:
+   ```bash
+   docker compose up --build
+   ```
+   *On startup, the API waits for SQL Server healthchecks, automatically applies EF Core migrations, seeds the `Admin`, `Organizer`, and `Attendee` roles, and creates the default Admin user.*
+
+### Option 2: Run Locally via CLI
+
+1. **Clone & Configure User Secrets:**
+   ```bash
+   git clone https://github.com/MohamedEssam-2/Event-Management-System.git
+   cd Event-Management-System/Presentation-Logic-Layer
+
+   dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<SqlConnectionString>"
+   dotnet user-secrets set "ConnectionStrings:Redis" "localhost:6379"
+   dotnet user-secrets set "JwtOptions:Key" "<LongRandomSecret>"
+   dotnet user-secrets set "Stripe:SecretKey" "sk_test_..."
+   dotnet user-secrets set "Stripe:WebhookSecret" "whsec_..."
+   dotnet user-secrets set "CloudinarySettings:CloudName" "..."
+   dotnet user-secrets set "CloudinarySettings:ApiKey" "..."
+   dotnet user-secrets set "CloudinarySettings:ApiSecret" "..."
+   dotnet user-secrets set "EmailSettings:SmtpUser" "you@example.com"
+   dotnet user-secrets set "EmailSettings:SmtpPassword" "<AppPassword>"
+   ```
+
+2. **Apply Migrations & Run:**
+   ```bash
+   dotnet ef database update --project ../Data-Access-Layer --startup-project .
+   dotnet run
+   ```
+   *Access Swagger UI at `/swagger` and Hangfire Dashboard at `/hangfire`.*
+
+3. **Forward Local Stripe Webhooks:**
+   ```bash
+   stripe listen --events checkout.session.completed --forward-to https://localhost:7169/api/Payment/Webhook
+   ```
+
+---
+
+## 🛣️ Possible Next Steps
+
+Potential areas for further development include:
+- Automated unit and integration test coverage for business rules and payment flows.
+- More detailed observability, health checks, and production deployment configuration.
+- Additional operational safeguards and deployment documentation.
+- Implement automated refund workflows when an organizer cancels a paid event.
+- Embed scannable QR codes into QuestPDF tickets with a check-in verification endpoint.
+
+---
+
+<div align="center">
+
+**Mohamed Essam** — Backend .NET Developer
+
+[![GitHub](https://img.shields.io/badge/GitHub-MohamedEssam--2-181717?style=flat-square&logo=github)](https://github.com/MohamedEssam-2)
+
+*Built with ASP.NET Core 8 • EF Core • SQL Server • Redis • Hangfire • Stripe • Cloudinary • Docker*
+
+</div>
