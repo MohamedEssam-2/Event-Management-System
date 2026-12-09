@@ -149,27 +149,34 @@ flowchart LR
 ```mermaid
 sequenceDiagram
     autonumber
-    actor A as Attendee
+    actor U as User
     participant API as Event API
-    participant DB as SQL Server
-    participant S as Stripe
+    participant G as Google OAuth
 
-    A->>API: POST /api/Order
-    API->>DB: Create Order (Pending)
-    A->>API: POST /api/Payment/CreateCheckoutSession/{orderId}
-    API->>S: Create Checkout Session
-    API->>DB: Save Payment (Pending)
-    API-->>A: Checkout URL
-    A->>S: Complete Payment
-    S-->>API: Webhook (checkout.session.completed)
-    API->>API: Verify Stripe Signature
-    alt Already Processed
-        API-->>S: 200 OK (Idempotent Ignore)
-    else First Confirmation
-        API->>DB: Update Payment & Order = Paid
-        API->>DB: Create Registration
-        API-->>A: Queue Confirmation Email
+    box rgba(30, 41, 59, 0.55) Standard Email & Password
+        participant U
+        participant API
     end
+    U->>API: Register
+    API-->>U: Queue Confirmation Email
+    U->>API: Confirm Email & Login
+    API-->>U: JWT Access Token + Refresh Token
+
+    box rgba(30, 41, 59, 0.55) Google Sign-In
+        participant U
+        participant API
+        participant G
+    end
+    U->>G: Authenticate
+    G-->>U: Google ID Token
+    U->>API: POST /api/Account/google
+    API->>G: Validate Token
+    API-->>U: JWT Access Token + Refresh Token
+
+    U->>API: RefreshToken
+    API-->>U: Rotate Tokens (Revoke Old)
+    U->>API: Logout
+    API-->>U: Revoke Refresh Token
 ```
 
 ---
