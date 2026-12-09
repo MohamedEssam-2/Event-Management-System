@@ -24,7 +24,7 @@
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
 ![Git](https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white)
-
+[![Live API](https://img.shields.io/badge/Live_API-Swagger_UI-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)](https://event-management-system.runasp.net/swagger/index.html)
 </div>
 
 ---
